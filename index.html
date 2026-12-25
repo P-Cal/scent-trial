@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Scent Trial">
+<meta name="theme-color" content="#1F4E4A">
+<link rel="apple-touch-icon" href="icon.png">
+<title>The Scent Trial</title>
+<meta name="claude:search" content="A phone-friendly tracker for a month-long perfume trial: ten fragrances, each worn on three days in a shuffled order. Each day you rate how much you like it, from Not for me to Love it, at the first spray, after about two hours and after about six hours, plus how strong it still smells; the page works out a weighted wear score and a live ranking with averages and spread. Deep teal and ivory with serif fragrance names; like a habit tracker or tasting scorecard.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#F7F4EE,#0F1A19);--ink:light-dark(#1C1B19,#ECE6DC);--mut:light-dark(#5C5852,#A8A298);--card:light-dark(#FFFFFF,#172423);--line:light-dark(#D9D2C7,#2E3D3B);--acc:light-dark(#1F4E4A,#86C9BC);--on:light-dark(#FFFFFF,#0F1A19);--band:light-dark(#1F4E4A,#15312E);--gold:light-dark(#8A5A12,#E0B45E)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:'Cormorant Garamond',Georgia,serif;font-weight:600;line-height:1.05;margin:0}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.wrap{max-width:560px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--band);color:#F7F4EE;padding-block:18px 18px}
+header .top{display:flex;justify-content:space-between;gap:12px;font-size:14px;color:#CFE3DF}
+header h1{font-size:clamp(36px,10vw,48px);margin:14px 0 6px}
+.navrow{display:flex;align-items:center;gap:10px}
+.nb{width:44px;height:44px;border-radius:22px;border:1px solid #6E9792;background:transparent;color:#F7F4EE;font-size:22px;line-height:1;flex:none}
+.nb:disabled{opacity:.35;cursor:default}
+#dayinfo{flex:1;text-align:center;font-size:15px;color:#DCEAE7}
+.dots{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:5px;margin-top:14px}
+.dots button{height:26px;border-radius:4px;border:1px solid #6E9792;background:transparent;padding:0}
+.dots .done{background:#F7F4EE;border-color:#F7F4EE}
+.dots .part{background:linear-gradient(90deg,#9FC2BC 50%,transparent 50%)}
+.dots .cur{outline:2px solid #E0B45E;outline-offset:1px}
+.tabs{display:flex;gap:6px;margin-top:16px}
+.tabs a{flex:1;text-align:center;padding:11px 0;border-radius:22px;color:#F7F4EE;text-decoration:none;font-size:15px;font-weight:500;border:1px solid #6E9792}
+.tabs a[aria-current=page]{background:#F7F4EE;color:#1F4E4A;border-color:#F7F4EE}
+</style>
+<header><div class="wrap">
+  <div class="top"><span>The Scent Trial</span><span id="prog">0 of 30 days done</span></div>
+  <h1 id="fname">Poème de Sagano</h1>
+  <div class="navrow"><button class="nb" id="prev" aria-label="Previous day">‹</button><div id="dayinfo">Day 1 of 30 · Round 1</div><button class="nb" id="next" aria-label="Next day">›</button></div>
+  <div class="dots" id="dots" aria-label="Days 1 to 30, one row per round"></div>
+  <nav class="tabs"><a href="#today" id="t-today">Today</a><a href="#ranking" id="t-ranking">Ranking</a><a href="#rules" id="t-rules">How it works</a></nav>
+</div></header>
+
+<style>
+main{padding-block:18px 40px}
+section[hidden]{display:none}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px}
+.lbl{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:10px}
+.lbl b{font-weight:600}
+.lbl span{color:var(--mut);font-size:14px;text-align:right}
+.big{width:100%;min-height:54px;border-radius:12px;border:0;background:var(--acc);color:var(--on);font-weight:600;font-size:17px}
+.sprayed{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+input,textarea{font:inherit;font-size:16px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+#stime{padding:8px 10px;min-height:44px}
+.checks{color:var(--mut);font-size:14px;margin:10px 0 0}
+.checks strong{color:var(--ink);font-weight:600}
+.q{color:var(--mut);font-size:14px;margin:2px 0 8px}
+.st+.sd+.q{margin-top:14px}
+.sc,.st{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.sc button,.st button{min-height:54px;padding:6px 2px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-weight:500;font-size:14px;line-height:1.15}
+.sc button[aria-pressed=true],.st button[aria-pressed=true]{background:var(--acc);color:var(--on);border-color:var(--acc)}
+.sd,.gone{color:var(--mut);font-size:14px;margin:6px 0 0}
+.gone{margin-top:12px}
+.wear{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--band);color:#F7F4EE;border-radius:14px;padding:16px 18px;margin-bottom:12px}
+.wear b{display:block;font-weight:600}
+.wear small{display:block;color:#CFE3DF;font-size:14px}
+.wear .n{font-family:'Cormorant Garamond',Georgia,serif;font-size:54px;font-weight:600;line-height:1}
+#words{width:100%;padding:12px}
+.ghost{width:100%;min-height:50px;border-radius:12px;border:1px solid var(--acc);background:transparent;color:var(--acc);font-weight:600}
+</style>
+<main class="wrap">
+<section id="today">
+  <div class="card">
+    <div class="lbl"><b>Spray</b><span>2 sprays, same spots</span></div>
+    <div id="spray"></div>
+  </div>
+  <div class="card" data-k="0"><div class="lbl"><b>First spray</b><span id="h0">right away</span></div><p class="q">How much do you like it?</p><div class="sc"></div></div>
+  <div class="card" data-k="1"><div class="lbl"><b>After about 2 hours</b><span id="h1"></span></div><p class="q">How strong is it?</p><div class="st"></div><p class="sd"></p><p class="q lk">How much do you like it?</p><div class="sc"></div><p class="gone" hidden>Gone counts as Not for me.</p></div>
+  <div class="card" data-k="2"><div class="lbl"><b>After about 6 hours</b><span id="h2"></span></div><p class="q">How strong is it?</p><div class="st"></div><p class="sd"></p><p class="q lk">How much do you like it?</p><div class="sc"></div><p class="gone" hidden>Gone counts as Not for me.</p></div>
+  <div class="wear"><div><b>Wear score</b><small id="wnote">Needs all three ratings</small></div><div class="n" id="wear">–</div></div>
+  <div class="card"><label class="lbl" for="words"><b>In a word or two</b><span>optional</span></label><input id="words" type="text" autocomplete="off" placeholder="smoky tea, too sweet…"></div>
+  <button class="ghost" id="go">Go to day 2</button>
+</section>
+
+<style>
+.verdict{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:12px}
+.verdict small{display:block;color:var(--mut);font-size:14px}
+.verdict h2{font-size:clamp(32px,9vw,40px);margin:6px 0}
+.row{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:6px 12px;align-items:baseline;padding:14px 0;border-top:1px solid var(--line)}
+.row:first-child{border-top:0;padding-top:2px}
+.row .r{color:var(--mut);font-weight:600}
+.row .nm{font-family:'Cormorant Garamond',Georgia,serif;font-size:23px;font-weight:600;line-height:1.15}
+.row .av{font-family:'Cormorant Garamond',Georgia,serif;font-size:30px;font-weight:600;line-height:1}
+.row .bar,.row .meta,.row .miss{grid-column:2/4}
+.bar{height:6px;border-radius:3px;background:var(--line)}
+.bar i{display:block;height:100%;border-radius:3px;background:var(--acc)}
+.meta{color:var(--mut);font-size:14px}
+.flag{color:var(--gold);font-weight:600}
+.miss{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:14px;color:var(--mut)}
+.miss button{min-height:44px;min-width:60px;border-radius:22px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.miss button[aria-pressed=true]{background:var(--acc);color:var(--on);border-color:var(--acc)}
+</style>
+<section id="ranking" hidden>
+  <div class="verdict" id="verdict"></div>
+  <div class="card" id="rows"></div>
+</section>
+
+<style>
+.rules{margin:0;padding-left:22px;display:grid;gap:10px}
+.rules b{font-weight:600}
+.formula{font-family:'Cormorant Garamond',Georgia,serif;font-size:24px;font-weight:600;line-height:1.2;margin:4px 0 0}
+.tools{display:flex;flex-wrap:wrap;gap:8px}
+.tools button{flex:1 1 140px;min-height:46px;border-radius:12px;border:1px solid var(--acc);background:transparent;color:var(--acc);font-weight:600}
+#backup{width:100%;min-height:90px;padding:10px;margin-top:10px;font-size:14px}
+#msg{color:var(--mut);font-size:14px;margin:8px 0 0;min-height:1.5em}
+#reset{border-color:var(--line);color:var(--mut)}
+#reset[data-armed]{border-color:#B3261E;color:#B3261E}
+</style>
+<section id="rules" hidden>
+  <div class="card">
+    <h2 style="font-size:30px;margin-bottom:12px">How it works</h2>
+    <ol class="rules">
+      <li><b>One fragrance a day</b>, in the order shown. Three rounds of all ten: 30 days.</li>
+      <li><b>Two sprays, same spots</b> each time, on skin. No other perfume that day.</li>
+      <li><b>Tap "I just sprayed"</b>, then set your own timers for about 2 and 6 hours.</li>
+      <li><b>Rate each moment</b> from Not for me to Love it. At 2 h and 6 h, also say how strong it still is. Rate before looking back at earlier days.</li>
+    </ol>
+  </div>
+  <div class="card">
+    <div class="lbl"><b>The score</b></div>
+    <p class="formula">Wear score = 0.2 × first spray + 0.3 × 2 h + 0.5 × 6 h</p>
+    <p style="margin:10px 0 0">Each rating counts 1 to 5: Not for me 1, Meh 2, Nice 3, Really like 4, Love it 5. If the scent is gone, that moment counts as Not for me.</p>
+    <p style="margin:10px 0 0">Later hours count most: that's what you live with. The ranking uses each fragrance's <b>average</b>. <b>Spread</b> (highest minus lowest) of 1.5 or more means it depends on the day. Ties go to the smaller spread, then the one still stronger at 6 h.</p>
+  </div>
+  <div class="card">
+    <div class="lbl"><b>Keep your scores safe</b></div>
+    <p style="margin:0 0 12px;color:var(--mut);font-size:15px">Scores are saved in this browser on this phone. Copy a backup now and then, and paste it into a note.</p>
+    <div class="tools"><button id="copy">Copy backup</button><button id="restore">Restore from box</button><button id="reset">Start over</button></div>
+    <textarea id="backup" aria-label="Backup text" placeholder="Paste a backup here, then tap Restore"></textarea>
+    <p id="msg" role="status"></p>
+  </div>
+</section>
+</main>
+
+<script>
+{
+const N=['Poème de Sagano','Pluie sur Halong','Mémoire de Daïsen In','Mélodie d\u2019Altaï','Lettre de Pushkar','Cri du Kalahari','Reflet sur l\u2019Okavango','Harmattan','Ghibli','Khamsin'];
+const O=[1,2,3,4,5,6,7,8,9,10,7,3,10,5,1,8,2,9,4,6,4,9,1,6,10,2,7,5,8,3].map(i=>i-1);
+const K='scent-trial-v1',W=[.2,.3,.5],$=i=>document.getElementById(i);
+const L=['Not for me','Meh','Nice','Really like','Love it'],G=['Gone','Faint','Soft','Clear','Strong'],D=['nothing left','only up close','a skin scent','you notice it as you move','fills the room'];
+let S={v:2,day:1,e:{},miss:{}};
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(x){}};
+const blank=()=>({t:null,s:[null,null,null],g:[null,null,null],w:''});
+const gv=(e,k)=>e&&e.g?e.g[k]:null;
+const eff=(e,k)=>k>0&&gv(e,k)===0?1:e.s[k];
+const word=x=>L[Math.min(4,Math.max(0,Math.round(x)-1))];
+const migrate=p=>{if(!p.v||p.v<2){Object.values(p.e||{}).forEach(e=>{e.s=(e.s||[null,null,null]).map(v=>v==null?null:Math.min(5,Math.max(1,Math.round(v/2.5)+1)));e.g=e.g||[null,null,null];delete e.l});p.v=2}return p};
+const peek=d=>S.e[d];
+const ent=d=>S.e[d]||(S.e[d]=blank());
+const wear=e=>{if(!e)return null;const v=[0,1,2].map(k=>eff(e,k));return v.every(x=>x!=null)?v.reduce((a,x,i)=>a+x*W[i],0):null};
+const f1=x=>x==null?'–':(Math.round(x*10)/10).toFixed(1);
+const hm=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const doneCount=()=>{let n=0;for(let d=1;d<=30;d++)if(wear(peek(d))!=null)n++;return n};
+const cards=[...document.querySelectorAll('#today [data-k]')];
+
+function head(){
+  const d=S.day,e=peek(d);
+  $('fname').textContent=N[O[d-1]];
+  let info='Day '+d+' of 30 · Round '+Math.ceil(d/10);
+  if(e&&e.t)info+=' · '+new Date(e.t).toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'});
+  $('dayinfo').textContent=info;
+  $('prev').disabled=d<=1;$('next').disabled=d>=30;
+  $('prog').textContent=doneCount()+' of 30 days done';
+  $('dots').innerHTML=O.map((_,k)=>{const dd=k+1,x=peek(dd),w=wear(x),p=x&&(x.t||x.s.some(v=>v!=null)||(x.g||[]).some(v=>v!=null));
+    return `<button data-d="${dd}" class="${w!=null?'done':p?'part':''}${dd===d?' cur':''}" aria-label="Day ${dd}${w!=null?', done':''}"></button>`}).join('');
+}
+function spray(){
+  const e=peek(S.day),sp=$('spray');
+  if(!e||!e.t){
+    sp.innerHTML='<button class="big" id="sprayNow">I just sprayed</button><p class="checks">Then set your own timers for about 2 and 6 hours.</p>';
+    $('h1').textContent='';$('h2').textContent='';$('h0').textContent='right away';return;
+  }
+  sp.innerHTML='<div class="sprayed"><label for="stime">Sprayed at</label><input type="time" id="stime"></div><p class="checks" id="chk"></p>';
+  $('stime').value=hm(e.t);checks();
+}
+function checks(){
+  const e=peek(S.day);if(!e||!e.t)return;
+  const a=hm(e.t+2*36e5),b=hm(e.t+6*36e5);
+  $('chk').innerHTML=`Score again at about <strong>${a}</strong> and <strong>${b}</strong>.`;
+  $('h0').textContent=hm(e.t);$('h1').textContent='≈ '+a;$('h2').textContent='≈ '+b;
+}
+function scores(){
+  const e=peek(S.day)||blank();
+  cards.forEach(c=>{const k=+c.dataset.k,g=c.querySelector('.sc'),st=c.querySelector('.st');
+    if(!g.firstChild)g.innerHTML=L.map((w,i)=>`<button data-v="${i+1}" aria-pressed="false">${w}</button>`).join('');
+    g.querySelectorAll('[data-v]').forEach(b=>b.setAttribute('aria-pressed',String(e.s[k]===+b.dataset.v)));
+    if(!st)return;
+    if(!st.firstChild)st.innerHTML=G.map((w,i)=>`<button data-g="${i}" aria-pressed="false">${w}</button>`).join('');
+    const gk=gv(e,k);
+    st.querySelectorAll('[data-g]').forEach(b=>b.setAttribute('aria-pressed',String(gk===+b.dataset.g)));
+    c.querySelector('.sd').textContent=gk==null?'Smell your wrist from a normal distance.':G[gk]+': '+D[gk]+'.';
+    const gone=gk===0;
+    c.querySelector('.lk').hidden=gone;g.hidden=gone;c.querySelector('.gone').hidden=!gone;
+  });
+  const w=wear(e);
+  $('wear').textContent=f1(w);
+  $('wnote').textContent=w==null?'Needs all three ratings':'Out of 5 · '+word(w);
+}
+function renderDay(){
+  const e=peek(S.day)||blank();
+  head();spray();scores();
+  $('words').value=e.w||'';
+  $('go').textContent=S.day<30?'Go to day '+(S.day+1):'See the ranking';
+}
+function stats(){
+  return N.map((n,i)=>{
+    const ds=[];O.forEach((x,k)=>{if(x===i)ds.push(k+1)});
+    const ws=ds.map(d=>wear(peek(d))),got=ws.filter(w=>w!=null);
+    const ls=ds.map(d=>gv(peek(d),2)).filter(v=>v!=null);
+    return {i,n,ws,c:got.length,avg:got.length?got.reduce((a,b)=>a+b,0)/got.length:null,
+      spr:got.length>1?Math.max(...got)-Math.min(...got):null,g6:ls.length?ls.reduce((a,b)=>a+b,0)/ls.length:null};
+  }).sort((a,b)=>(b.avg??-1)-(a.avg??-1)||(a.spr??0)-(b.spr??0)||(b.g6??0)-(a.g6??0)||a.i-b.i);
+}
+function ranking(){
+  const st=stats(),n=doneCount(),top=st[0],v=$('verdict');
+  if(top.avg==null)v.innerHTML='<small>No scores yet</small><h2>The ranking fills in as you go</h2><small>Finish a day\u2019s three ratings to see it here.</small>';
+  else if(n===30)v.innerHTML=`<small>All 30 days done · the one</small><h2>${esc(top.n)}</h2><small>Average ${f1(top.avg)} of 5 (${word(top.avg)}) over three wears</small>`;
+  else v.innerHTML=`<small>Leading after ${n} of 30 days</small><h2>${esc(top.n)}</h2><small>Average ${f1(top.avg)} of 5 (${word(top.avg)}) from ${top.c} wear${top.c>1?'s':''}</small>`;
+  $('rows').innerHTML=st.map((s,k)=>{const m=S.miss[s.i];
+    const flag=s.spr!=null&&s.spr>=1.5?' · <span class="flag">depends on the day</span>':'';
+    return `<div class="row"><span class="r">${s.avg==null?'–':k+1}</span><span class="nm">${esc(s.n)}</span><span class="av">${f1(s.avg)}</span>
+<div class="bar"><i style="width:${s.avg==null?0:(s.avg-1)*25}%"></i></div>
+<div class="meta">Wears ${s.ws.map(f1).join(' · ')} · spread ${f1(s.spr)}${s.g6!=null?' · at 6 h: '+G[Math.round(s.g6)]:''}${flag}</div>
+<div class="miss">Would you miss it?<button data-m="${s.i}" data-a="y" aria-pressed="${m==='y'}">Yes</button><button data-m="${s.i}" data-a="n" aria-pressed="${m==='n'}">No</button></div></div>`}).join('');
+}
+const views=['today','ranking','rules'];
+function route(){
+  let h=location.hash.slice(1);if(!views.includes(h))h='today';
+  views.forEach(x=>{$(x).hidden=x!==h;$('t-'+x).setAttribute('aria-current',x===h?'page':'false')});
+  if(h==='ranking')ranking();
+}
+function goDay(d){S.day=Math.min(30,Math.max(1,d));save();renderDay();if(location.hash&&location.hash!=='#today')location.hash='#today';else route();scrollTo(0,0)}
+
+$('prev').addEventListener('click',()=>goDay(S.day-1));
+$('next').addEventListener('click',()=>goDay(S.day+1));
+$('dots').addEventListener('click',ev=>{const b=ev.target.closest('[data-d]');if(b)goDay(+b.dataset.d)});
+$('spray').addEventListener('click',ev=>{if(ev.target.id!=='sprayNow')return;ent(S.day).t=Date.now();save();spray();head()});
+$('spray').addEventListener('change',ev=>{if(ev.target.id!=='stime'||!ev.target.value)return;
+  const e=ent(S.day),d=new Date(e.t),[h,m]=ev.target.value.split(':').map(Number);d.setHours(h,m,0,0);e.t=d.getTime();save();checks()});
+cards.forEach(c=>c.addEventListener('click',ev=>{const b=ev.target.closest('[data-v],[data-g]');if(!b)return;
+  const e=ent(S.day),k=+c.dataset.k;e.g=e.g||[null,null,null];
+  if(b.dataset.v){const v=+b.dataset.v;e.s[k]=e.s[k]===v?null:v}else{const v=+b.dataset.g;e.g[k]=e.g[k]===v?null:v}
+  save();scores();head()}));
+$('words').addEventListener('input',ev=>{ent(S.day).w=ev.target.value;save()});
+$('go').addEventListener('click',()=>{if(S.day<30)goDay(S.day+1);else{location.hash='#ranking';scrollTo(0,0)}});
+$('rows').addEventListener('click',ev=>{const b=ev.target.closest('[data-m]');if(!b)return;
+  const i=b.dataset.m;S.miss[i]=S.miss[i]===b.dataset.a?undefined:b.dataset.a;save();ranking()});
+const msg=t=>{$('msg').textContent=t};
+$('copy').addEventListener('click',()=>{const t=JSON.stringify(S);
+  const fall=()=>{$('backup').value=t;$('backup').select();msg('Select all the text in the box and copy it.')};
+  try{navigator.clipboard.writeText(t).then(()=>msg('Copied. Paste it into a note to keep it safe.'),fall)}catch(x){fall()}});
+$('restore').addEventListener('click',()=>{try{const p=JSON.parse($('backup').value);if(!p||typeof p.e!=='object')throw 0;
+  S=migrate({v:p.v,day:p.day||1,e:p.e,miss:p.miss||{}});save();renderDay();msg('Restored.')}catch(x){msg('That doesn\u2019t look like a backup. Paste the whole text.')}});
+$('reset').addEventListener('click',ev=>{const b=ev.currentTarget;
+  if(!b.hasAttribute('data-armed')){b.setAttribute('data-armed','');b.textContent='Tap again to erase all';setTimeout(()=>{b.removeAttribute('data-armed');b.textContent='Start over'},4000);return}
+  S={v:2,day:1,e:{},miss:{}};save();b.removeAttribute('data-armed');b.textContent='Start over';renderDay();msg('Everything erased.')});
+addEventListener('hashchange',route);
+
+const hot=window.claude?.hot;
+function start(d){
+  try{const r=localStorage.getItem(K);if(r){const p=JSON.parse(r);if(p&&typeof p.e==='object')S=p}}catch(x){}
+  if(!Object.keys(S.e).length&&d&&typeof d.e==='object')S=d;
+  S=migrate(S);S.miss=S.miss||{};S.day=S.day||1;
+  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(x){}
+  hot?.snapshot?.(()=>S);
+  renderDay();route();
+}
+if(hot&&hot.ready)hot.ready(start);else start(hot?.data??{});
+}
+</script>
+</body>
+</html>
