@@ -50,6 +50,8 @@ header h1{font-size:clamp(36px,10vw,48px);margin:14px 0 6px}
   <div class="dots" id="dots" aria-label="Days 1 to 30, one row per round"></div>
   <nav class="tabs"><a href="#today" id="t-today">Today</a><a href="#ranking" id="t-ranking">Ranking</a><a href="#rules" id="t-rules">How it works</a></nav>
 </div></header>
+<style>#warn{background:#B3261E;color:#fff;padding-block:12px;font-size:15px}#warn[hidden]{display:none}#diag{color:var(--mut);font-size:13px;margin:6px 0 0}</style>
+<div id="warn" hidden><div class="wrap">This browser is not saving your ratings. Private Browsing or "Block All Cookies" may be switched on in Safari.</div></div>
 
 <style>
 main{padding-block:18px 40px}
@@ -148,6 +150,7 @@ input,textarea{font:inherit;font-size:16px;border:1px solid var(--line);border-r
     <div class="tools"><button id="copy">Copy backup</button><button id="restore">Restore from box</button><button id="reset">Start over</button></div>
     <textarea id="backup" aria-label="Backup text" placeholder="Paste a backup here, then tap Restore"></textarea>
     <p id="msg" role="status"></p>
+    <p id="diag"></p>
   </div>
 </section>
 </main>
@@ -159,7 +162,10 @@ const O=[1,2,3,4,5,6,7,8,9,10,7,3,10,5,1,8,2,9,4,6,4,9,1,6,10,2,7,5,8,3].map(i=>
 const K='scent-trial-v1',W=[.2,.3,.5],$=i=>document.getElementById(i);
 const L=['Not for me','Meh','Nice','Really like','Love it'],G=['Gone','Faint','Soft','Clear','Strong'],D=['nothing left','only up close','a skin scent','you notice it as you move','fills the room'];
 let S={v:2,day:1,e:{},miss:{}};
-const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(x){}};
+let last=null,ok=true;
+const mode=(navigator.standalone===true||matchMedia('(display-mode: standalone)').matches)?'Home Screen app':'browser tab';
+const diag=()=>{const el=$('diag');if(el)el.textContent='Opened as: '+mode+' · Saving: '+(ok?'working':'blocked')+(last?' · Last saved '+hm(last):'');$('warn').hidden=ok};
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(S));ok=localStorage.getItem(K)!=null;if(ok)last=Date.now()}catch(x){ok=false}diag()};
 const blank=()=>({t:null,s:[null,null,null],g:[null,null,null],w:''});
 const gv=(e,k)=>e&&e.g?e.g[k]:null;
 const eff=(e,k)=>k>0&&gv(e,k)===0?1:e.s[k];
@@ -283,6 +289,8 @@ function start(d){
   if(!Object.keys(S.e).length&&d&&typeof d.e==='object')S=d;
   S=migrate(S);S.miss=S.miss||{};S.day=S.day||1;
   try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(x){}
+  try{localStorage.setItem('st-check','1');ok=localStorage.getItem('st-check')==='1';localStorage.removeItem('st-check')}catch(x){ok=false}
+  diag();
   hot?.snapshot?.(()=>S);
   renderDay();route();
 }
