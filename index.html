@@ -147,13 +147,56 @@ input,textarea{font:inherit;font-size:16px;border:1px solid var(--line);border-r
   <div class="card">
     <div class="lbl"><b>Keep your scores safe</b></div>
     <p style="margin:0 0 12px;color:var(--mut);font-size:15px">Scores are saved in this browser on this phone. Copy a backup now and then, and paste it into a note.</p>
-    <div class="tools"><button id="copy">Copy backup</button><button id="restore">Restore from box</button><button id="reset">Start over</button></div>
+    <div class="tools"><button id="copy">Copy backup</button><button id="restore">Restore from box</button><button id="reset">Start over</button><button id="replay">Replay the intro</button></div>
     <textarea id="backup" aria-label="Backup text" placeholder="Paste a backup here, then tap Restore"></textarea>
     <p id="msg" role="status"></p>
     <p id="diag"></p>
   </div>
 </section>
 </main>
+
+<style>
+#intro{position:fixed;inset:0;z-index:50;background:radial-gradient(ellipse at 50% 32%,#1F4C43 0%,#0D241F 72%);color:#F7F4EE;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px max(24px,env(safe-area-inset-left,0px));overflow:hidden;animation:fin .8s ease both}
+#intro[hidden]{display:none}
+#intro.out{animation:fout .7s ease both}
+.flake{position:absolute;top:-12px;border-radius:50%;background:#fff;opacity:.85;animation:fall linear infinite}
+.star{position:absolute;color:#E0B45E;line-height:1;animation:tw 2.6s ease-in-out infinite}
+@keyframes fall{to{transform:translate3d(var(--dx),112vh,0)}}
+@keyframes fin{from{opacity:0}}
+@keyframes fout{to{opacity:0}}
+@keyframes up{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes bob{50%{transform:translateY(-8px) rotate(-2deg)}}
+@keyframes tw{50%{opacity:.15;transform:scale(.6)}}
+#intro .gift{width:128px;height:auto;margin-bottom:22px;position:relative;animation:bob 3.2s ease-in-out infinite}
+#intro .ln{opacity:0;animation:up .9s ease forwards;max-width:340px;margin:0;position:relative}
+#intro h2{font-size:clamp(38px,11vw,52px);color:#F7F4EE;animation-delay:.6s}
+#intro .l2,#intro .l3{font-size:18px;line-height:1.5;color:#E6EFEC}
+#intro .l2{margin-top:18px;animation-delay:2.6s}
+#intro .l3{margin-top:14px;animation-delay:5.2s}
+#intro .l3 strong{color:#E0B45E;font-weight:600}
+#introGo{margin-top:28px;min-height:52px;padding:0 34px;border-radius:26px;border:0;background:#E0B45E;color:#0D241F;font-weight:600;font-size:17px;animation-delay:7.4s}
+@media (prefers-reduced-motion:reduce){#intro .ln{opacity:1}.flake{display:none}}
+</style>
+<div id="intro" hidden role="dialog" aria-modal="true" aria-label="A message for you">
+  <svg class="gift" viewBox="0 0 120 150" aria-hidden="true">
+    <circle cx="60" cy="90" r="58" fill="#E0B45E" opacity=".13"></circle>
+    <rect x="46" y="16" width="28" height="22" rx="4" fill="#E0B45E"></rect>
+    <rect x="53" y="36" width="14" height="10" fill="#F7F4EE"></rect>
+    <rect x="22" y="44" width="76" height="92" rx="16" fill="#F7F4EE"></rect>
+    <rect x="31" y="80" width="58" height="46" rx="9" fill="#9FC2BC"></rect>
+    <path d="M80 44h2a16 16 0 0 1 16 16v60a16 16 0 0 1-16 16h-2z" fill="#0D241F" opacity=".08"></path>
+    <rect x="54" y="44" width="12" height="92" fill="#B3261E"></rect>
+    <rect x="22" y="86" width="76" height="12" fill="#B3261E"></rect>
+    <ellipse cx="47" cy="42" rx="13" ry="7" transform="rotate(-24 47 42)" fill="#C8372D"></ellipse>
+    <ellipse cx="73" cy="42" rx="13" ry="7" transform="rotate(24 73 42)" fill="#C8372D"></ellipse>
+    <path d="M57 46l-7 16M63 46l7 16" stroke="#B3261E" stroke-width="5" stroke-linecap="round"></path>
+    <circle cx="60" cy="44" r="5.5" fill="#8E1F17"></circle>
+  </svg>
+  <h2 class="ln">Happy birthday, my love</h2>
+  <p class="ln l2">I wanted you to be completely sure about your perfume, so I built you an app to help you choose.</p>
+  <p class="ln l3">Wear one fragrance a day for 30 days. Whichever one you pick at the end is <strong>your birthday gift</strong>.</p>
+  <button class="ln" id="introGo">Let’s begin</button>
+</div>
 
 <script>
 {
@@ -280,8 +323,26 @@ $('restore').addEventListener('click',()=>{try{const p=JSON.parse($('backup').va
   S=migrate({v:p.v,day:p.day||1,e:p.e,miss:p.miss||{}});save();renderDay();msg('Restored.')}catch(x){msg('That doesn\u2019t look like a backup. Paste the whole text.')}});
 $('reset').addEventListener('click',ev=>{const b=ev.currentTarget;
   if(!b.hasAttribute('data-armed')){b.setAttribute('data-armed','');b.textContent='Tap again to erase all';setTimeout(()=>{b.removeAttribute('data-armed');b.textContent='Start over'},4000);return}
-  S={v:2,day:1,e:{},miss:{}};save();b.removeAttribute('data-armed');b.textContent='Start over';renderDay();msg('Everything erased.')});
+  S={v:2,day:1,e:{},miss:{}};try{localStorage.removeItem(IK)}catch(x){};save();b.removeAttribute('data-armed');b.textContent='Start over';renderDay();msg('Everything erased.')});
 addEventListener('hashchange',route);
+const IK='scent-intro-seen';
+function intro(force){
+  let seen=false;try{seen=localStorage.getItem(IK)==='1'}catch(x){}
+  if(!force&&(seen||mode!=='Home Screen app'))return;
+  const el=$('intro');
+  if(!el.dataset.built){
+    let h='';
+    for(let i=0;i<38;i++){const z=(2+Math.random()*3.5).toFixed(1);
+      h+=`<span class="flake" style="left:${(Math.random()*100).toFixed(1)}%;width:${z}px;height:${z}px;--dx:${Math.round(Math.random()*60-30)}px;animation-duration:${(7+Math.random()*8).toFixed(1)}s;animation-delay:-${(Math.random()*15).toFixed(1)}s"></span>`}
+    for(let i=0;i<7;i++)h+=`<span class="star" aria-hidden="true" style="top:${(6+Math.random()*28).toFixed(0)}%;left:${(6+Math.random()*88).toFixed(0)}%;font-size:${10+Math.round(Math.random()*10)}px;animation-delay:-${(Math.random()*2.6).toFixed(1)}s">✦</span>`;
+    el.insertAdjacentHTML('afterbegin',h);el.dataset.built='1';
+  }
+  el.classList.remove('out');el.hidden=false;
+  el.querySelectorAll('.ln').forEach(n=>{n.style.animation='none';void n.offsetWidth;n.style.animation=''});
+}
+$('introGo').addEventListener('click',()=>{try{localStorage.setItem(IK,'1')}catch(x){}
+  const el=$('intro');el.classList.add('out');setTimeout(()=>{el.hidden=true;el.classList.remove('out')},700)});
+$('replay').addEventListener('click',()=>intro(true));
 
 const hot=window.claude?.hot;
 function start(d){
@@ -293,6 +354,7 @@ function start(d){
   diag();
   hot?.snapshot?.(()=>S);
   renderDay();route();
+  intro(location.hash==='#intro');
 }
 if(hot&&hot.ready)hot.ready(start);else start(hot?.data??{});
 }
