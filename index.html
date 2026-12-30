@@ -103,14 +103,11 @@ input,textarea{font:inherit;font-size:16px;border:1px solid var(--line);border-r
 .row .r{color:var(--mut);font-weight:600}
 .row .nm{font-family:'Cormorant Garamond',Georgia,serif;font-size:23px;font-weight:600;line-height:1.15}
 .row .av{font-family:'Cormorant Garamond',Georgia,serif;font-size:30px;font-weight:600;line-height:1}
-.row .bar,.row .meta,.row .miss{grid-column:2/4}
+.row .bar,.row .meta{grid-column:2/4}
 .bar{height:6px;border-radius:3px;background:var(--line)}
 .bar i{display:block;height:100%;border-radius:3px;background:var(--acc)}
 .meta{color:var(--mut);font-size:14px}
 .flag{color:var(--gold);font-weight:600}
-.miss{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:14px;color:var(--mut)}
-.miss button{min-height:44px;min-width:60px;border-radius:22px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
-.miss button[aria-pressed=true]{background:var(--acc);color:var(--on);border-color:var(--acc)}
 </style>
 <section id="ranking" hidden>
   <div class="verdict" id="verdict"></div>
@@ -286,12 +283,11 @@ function ranking(){
   if(top.avg==null)v.innerHTML='<small>No scores yet</small><h2>The ranking fills in as you go</h2><small>Finish a day\u2019s three ratings to see it here.</small>';
   else if(n===30)v.innerHTML=`<small>All 30 days done · the one</small><h2>${esc(top.n)}</h2><small>Average ${f1(top.avg)} of 5 (${word(top.avg)}) over three wears</small>`;
   else v.innerHTML=`<small>Leading after ${n} of 30 days</small><h2>${esc(top.n)}</h2><small>Average ${f1(top.avg)} of 5 (${word(top.avg)}) from ${top.c} wear${top.c>1?'s':''}</small>`;
-  $('rows').innerHTML=st.map((s,k)=>{const m=S.miss[s.i];
+  $('rows').innerHTML=st.map((s,k)=>{
     const flag=s.spr!=null&&s.spr>=1.5?' · <span class="flag">depends on the day</span>':'';
     return `<div class="row"><span class="r">${s.avg==null?'–':k+1}</span><span class="nm">${esc(s.n)}</span><span class="av">${f1(s.avg)}</span>
 <div class="bar"><i style="width:${s.avg==null?0:(s.avg-1)*25}%"></i></div>
-<div class="meta">Wears ${s.ws.map(f1).join(' · ')} · spread ${f1(s.spr)}${s.g6!=null?' · at 6 h: '+G[Math.round(s.g6)]:''}${flag}</div>
-<div class="miss">Would you miss it?<button data-m="${s.i}" data-a="y" aria-pressed="${m==='y'}">Yes</button><button data-m="${s.i}" data-a="n" aria-pressed="${m==='n'}">No</button></div></div>`}).join('');
+<div class="meta">Wears ${s.ws.map(f1).join(' · ')} · spread ${f1(s.spr)}${s.g6!=null?' · at 6 h: '+G[Math.round(s.g6)]:''}${flag}</div></div>`}).join('');
 }
 const views=['today','ranking','rules'];
 function route(){
@@ -313,8 +309,6 @@ cards.forEach(c=>c.addEventListener('click',ev=>{const b=ev.target.closest('[dat
   save();scores();head()}));
 $('words').addEventListener('input',ev=>{ent(S.day).w=ev.target.value;save()});
 $('go').addEventListener('click',()=>{if(S.day<30)goDay(S.day+1);else{location.hash='#ranking';scrollTo(0,0)}});
-$('rows').addEventListener('click',ev=>{const b=ev.target.closest('[data-m]');if(!b)return;
-  const i=b.dataset.m;S.miss[i]=S.miss[i]===b.dataset.a?undefined:b.dataset.a;save();ranking()});
 const msg=t=>{$('msg').textContent=t};
 $('copy').addEventListener('click',()=>{const t=JSON.stringify(S);
   const fall=()=>{$('backup').value=t;$('backup').select();msg('Select all the text in the box and copy it.')};
