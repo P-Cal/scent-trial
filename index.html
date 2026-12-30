@@ -39,6 +39,7 @@ header h1{font-size:clamp(36px,10vw,48px);margin:14px 0 6px}
 .dots .done{background:#F7F4EE;border-color:#F7F4EE}
 .dots .part{background:linear-gradient(90deg,#9FC2BC 50%,transparent 50%)}
 .dots .cur{outline:2px solid #E0B45E;outline-offset:1px}
+.dots .skip{opacity:.3;background:repeating-linear-gradient(135deg,transparent 0 4px,#6E9792 4px 5px);cursor:default}
 .tabs{display:flex;gap:6px;margin-top:16px}
 .tabs a{flex:1;text-align:center;padding:11px 0;border-radius:22px;color:#F7F4EE;text-decoration:none;font-size:15px;font-weight:500;border:1px solid #6E9792}
 .tabs a[aria-current=page]{background:#F7F4EE;color:#1F4E4A;border-color:#F7F4EE}
@@ -90,6 +91,7 @@ input,textarea{font:inherit;font-size:16px;border:1px solid var(--line);border-r
   <div class="card" data-k="1"><div class="lbl"><b>After about 2 hours</b><span id="h1"></span></div><p class="q">How strong is it?</p><div class="st"></div><p class="sd"></p><p class="q lk">How much do you like it?</p><div class="sc"></div><p class="gone" hidden>Gone counts as Not for me.</p></div>
   <div class="card" data-k="2"><div class="lbl"><b>After about 6 hours</b><span id="h2"></span></div><p class="q">How strong is it?</p><div class="st"></div><p class="sd"></p><p class="q lk">How much do you like it?</p><div class="sc"></div><p class="gone" hidden>Gone counts as Not for me.</p></div>
   <div class="wear"><div><b>Wear score</b><small id="wnote">Needs all three ratings</small></div><div class="n" id="wear">–</div></div>
+  <div class="card" id="skipq" hidden><div class="lbl"><b>Not for you?</b></div><p id="skipt"></p><div class="tools" id="skipb"><button id="skipYes">Skip it from now on</button><button id="skipNo">Give it another shot</button></div></div>
   <div class="card"><label class="lbl" for="words"><b>In a word or two</b><span>optional</span></label><input id="words" type="text" autocomplete="off" placeholder="smoky tea, too sweet…"></div>
   <button class="ghost" id="go">Go to day 2</button>
 </section>
@@ -103,7 +105,9 @@ input,textarea{font:inherit;font-size:16px;border:1px solid var(--line);border-r
 .row .r{color:var(--mut);font-weight:600}
 .row .nm{font-family:'Cormorant Garamond',Georgia,serif;font-size:23px;font-weight:600;line-height:1.15}
 .row .av{font-family:'Cormorant Garamond',Georgia,serif;font-size:30px;font-weight:600;line-height:1}
-.row .bar,.row .meta{grid-column:2/4}
+.row .bar,.row .meta,.row .back{grid-column:2/4}
+.back{justify-self:start;min-height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:14px}
+#skipq p{margin:0 0 12px}
 .bar{height:6px;border-radius:3px;background:var(--line)}
 .bar i{display:block;height:100%;border-radius:3px;background:var(--acc)}
 .meta{color:var(--mut);font-size:14px}
@@ -129,10 +133,11 @@ input,textarea{font:inherit;font-size:16px;border:1px solid var(--line);border-r
   <div class="card">
     <h2 style="font-size:30px;margin-bottom:12px">How it works</h2>
     <ol class="rules">
-      <li><b>One fragrance a day</b>, in the order shown. Three rounds of all ten: 30 days.</li>
+      <li><b>One fragrance a day</b>, in the order shown. Three rounds of all ten: up to 30 days.</li>
       <li><b>Two sprays, same spots</b> each time, on skin. No other perfume that day.</li>
       <li><b>Tap "I just sprayed"</b>, then set your own timers for about 2 and 6 hours.</li>
       <li><b>Rate each moment</b> from Not for me to Love it. At 2 h and 6 h, also say how strong it still is. Rate before looking back at earlier days.</li>
+      <li><b>Not working?</b> If a fragrance gets Meh or lower all day, you can drop it for the rest of the trial.</li>
     </ol>
   </div>
   <div class="card">
@@ -201,7 +206,7 @@ const N=['Poème de Sagano','Pluie sur Halong','Mémoire de Daïsen In','Mélodi
 const O=[1,2,3,4,5,6,7,8,9,10,7,3,10,5,1,8,2,9,4,6,4,9,1,6,10,2,7,5,8,3].map(i=>i-1);
 const K='scent-trial-v1',W=[.2,.3,.5],$=i=>document.getElementById(i);
 const L=['Not for me','Meh','Nice','Really like','Love it'],G=['Gone','Faint','Soft','Clear','Strong'],D=['nothing left','only up close','a skin scent','you notice it as you move','fills the room'];
-let S={v:2,day:1,e:{},miss:{}};
+let S={v:2,day:1,e:{},miss:{},skip:{}};
 let last=null,ok=true;
 const mode=(navigator.standalone===true||matchMedia('(display-mode: standalone)').matches)?'Home Screen app':'browser tab';
 const diag=()=>{const el=$('diag');if(el)el.textContent='Opened as: '+mode+' · Saving: '+(ok?'working':'blocked')+(last?' · Last saved '+hm(last):'');$('warn').hidden=ok};
@@ -217,18 +222,24 @@ const wear=e=>{if(!e)return null;const v=[0,1,2].map(k=>eff(e,k));return v.every
 const f1=x=>x==null?'–':(Math.round(x*10)/10).toFixed(1);
 const hm=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const doneCount=()=>{let n=0;for(let d=1;d<=30;d++)if(wear(peek(d))!=null)n++;return n};
+const has=d=>{const x=peek(d);return !!x&&(!!x.t||x.s.some(v=>v!=null)||(x.g||[]).some(v=>v!=null))};
+const active=d=>!(S.skip&&S.skip[O[d-1]]&&!has(d));
+const act=()=>{const a=[];for(let d=1;d<=30;d++)if(active(d))a.push(d);return a};
+const low=e=>wear(e)!=null&&[0,1,2].every(k=>eff(e,k)<=2);
+const doneCount=()=>act().filter(d=>wear(peek(d))!=null).length;
 const cards=[...document.querySelectorAll('#today [data-k]')];
 
 function head(){
   const d=S.day,e=peek(d);
   $('fname').textContent=N[O[d-1]];
-  let info='Day '+d+' of 30 · Round '+Math.ceil(d/10);
+  const A=act(),pos=A.indexOf(d)+1;
+  let info='Day '+(pos||'–')+' of '+A.length+' · Round '+Math.ceil(d/10);
   if(e&&e.t)info+=' · '+new Date(e.t).toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'});
   $('dayinfo').textContent=info;
-  $('prev').disabled=d<=1;$('next').disabled=d>=30;
-  $('prog').textContent=doneCount()+' of 30 days done';
+  $('prev').disabled=!A.some(x=>x<d);$('next').disabled=!A.some(x=>x>d);
+  $('prog').textContent=doneCount()+' of '+A.length+' days done';
   $('dots').innerHTML=O.map((_,k)=>{const dd=k+1,x=peek(dd),w=wear(x),p=x&&(x.t||x.s.some(v=>v!=null)||(x.g||[]).some(v=>v!=null));
+    if(!active(dd))return `<button data-d="${dd}" class="skip" disabled aria-label="Skipped"></button>`;
     return `<button data-d="${dd}" class="${w!=null?'done':p?'part':''}${dd===d?' cur':''}" aria-label="Day ${dd}${w!=null?', done':''}"></button>`}).join('');
 }
 function spray(){
@@ -262,12 +273,22 @@ function scores(){
   const w=wear(e);
   $('wear').textContent=f1(w);
   $('wnote').textContent=w==null?'Needs all three ratings':'Out of 5 · '+word(w);
+  skipq();
+}
+function golabel(){const A=act(),n=A.find(x=>x>S.day);$('go').textContent=n?'Go to day '+(A.indexOf(n)+1):'See the ranking'}
+function skipq(){
+  const d=S.day,e=peek(d),i=O[d-1],c=$('skipq'),n=N[i];
+  if(S.skip[i]){if(S.skip[i]===d){c.hidden=false;$('skipb').hidden=true;$('skipt').textContent=n+' is out. The trial is now '+act().length+' days. You can bring it back from the Ranking tab.'}else c.hidden=true;return}
+  let fut=0;for(let x=d+1;x<=30;x++)if(O[x-1]===i&&!has(x))fut++;
+  if(!low(e)||e.keep||!fut){c.hidden=true;return}
+  c.hidden=false;$('skipb').hidden=false;
+  $('skipt').textContent='All three ratings for '+n+' were Meh or lower today. Drop it from the rest of the trial, or give it another shot?';
 }
 function renderDay(){
   const e=peek(S.day)||blank();
   head();spray();scores();
   $('words').value=e.w||'';
-  $('go').textContent=S.day<30?'Go to day '+(S.day+1):'See the ranking';
+  golabel();
 }
 function stats(){
   return N.map((n,i)=>{
@@ -276,18 +297,18 @@ function stats(){
     const ls=ds.map(d=>gv(peek(d),2)).filter(v=>v!=null);
     return {i,n,ws,c:got.length,avg:got.length?got.reduce((a,b)=>a+b,0)/got.length:null,
       spr:got.length>1?Math.max(...got)-Math.min(...got):null,g6:ls.length?ls.reduce((a,b)=>a+b,0)/ls.length:null};
-  }).sort((a,b)=>(b.avg??-1)-(a.avg??-1)||(a.spr??0)-(b.spr??0)||(b.g6??0)-(a.g6??0)||a.i-b.i);
+  }).map(x=>(x.sk=!!S.skip[x.i],x)).sort((a,b)=>(a.sk-b.sk)||(b.avg??-1)-(a.avg??-1)||(a.spr??0)-(b.spr??0)||(b.g6??0)-(a.g6??0)||a.i-b.i);
 }
 function ranking(){
-  const st=stats(),n=doneCount(),top=st[0],v=$('verdict');
-  if(top.avg==null)v.innerHTML='<small>No scores yet</small><h2>The ranking fills in as you go</h2><small>Finish a day\u2019s three ratings to see it here.</small>';
-  else if(n===30)v.innerHTML=`<small>All 30 days done · the one</small><h2>${esc(top.n)}</h2><small>Average ${f1(top.avg)} of 5 (${word(top.avg)}) over three wears</small>`;
-  else v.innerHTML=`<small>Leading after ${n} of 30 days</small><h2>${esc(top.n)}</h2><small>Average ${f1(top.avg)} of 5 (${word(top.avg)}) from ${top.c} wear${top.c>1?'s':''}</small>`;
+  const st=stats(),n=doneCount(),tot=act().length,top=st.find(x=>!x.sk),v=$('verdict');
+  if(!top||top.avg==null)v.innerHTML='<small>No scores yet</small><h2>The ranking fills in as you go</h2><small>Finish a day\u2019s three ratings to see it here.</small>';
+  else if(n===tot)v.innerHTML=`<small>All ${tot} days done · the one</small><h2>${esc(top.n)}</h2><small>Average ${f1(top.avg)} of 5 (${word(top.avg)}) over three wears</small>`;
+  else v.innerHTML=`<small>Leading after ${n} of ${tot} days</small><h2>${esc(top.n)}</h2><small>Average ${f1(top.avg)} of 5 (${word(top.avg)}) from ${top.c} wear${top.c>1?'s':''}</small>`;
   $('rows').innerHTML=st.map((s,k)=>{
-    const flag=s.spr!=null&&s.spr>=1.5?' · <span class="flag">depends on the day</span>':'';
-    return `<div class="row"><span class="r">${s.avg==null?'–':k+1}</span><span class="nm">${esc(s.n)}</span><span class="av">${f1(s.avg)}</span>
+    const flag=(s.spr!=null&&s.spr>=1.5?' · <span class="flag">depends on the day</span>':'')+(s.sk?' · <span class="flag">skipped</span>':'');
+    return `<div class="row"><span class="r">${s.avg==null||s.sk?'–':k+1}</span><span class="nm">${esc(s.n)}</span><span class="av">${f1(s.avg)}</span>
 <div class="bar"><i style="width:${s.avg==null?0:(s.avg-1)*25}%"></i></div>
-<div class="meta">Wears ${s.ws.map(f1).join(' · ')} · spread ${f1(s.spr)}${s.g6!=null?' · at 6 h: '+G[Math.round(s.g6)]:''}${flag}</div></div>`}).join('');
+<div class="meta">Wears ${s.ws.map(f1).join(' · ')} · spread ${f1(s.spr)}${s.g6!=null?' · at 6 h: '+G[Math.round(s.g6)]:''}${flag}</div>${s.sk?`<button class="back" data-b="${s.i}">Bring it back</button>`:''}</div>`}).join('');
 }
 const views=['today','ranking','rules'];
 function route(){
@@ -297,9 +318,9 @@ function route(){
 }
 function goDay(d){S.day=Math.min(30,Math.max(1,d));save();renderDay();if(location.hash&&location.hash!=='#today')location.hash='#today';else route();scrollTo(0,0)}
 
-$('prev').addEventListener('click',()=>goDay(S.day-1));
-$('next').addEventListener('click',()=>goDay(S.day+1));
-$('dots').addEventListener('click',ev=>{const b=ev.target.closest('[data-d]');if(b)goDay(+b.dataset.d)});
+$('prev').addEventListener('click',()=>{const p=act().filter(x=>x<S.day).pop();if(p)goDay(p)});
+$('next').addEventListener('click',()=>{const n=act().find(x=>x>S.day);if(n)goDay(n)});
+$('dots').addEventListener('click',ev=>{const b=ev.target.closest('[data-d]');if(b&&!b.disabled)goDay(+b.dataset.d)});
 $('spray').addEventListener('click',ev=>{if(ev.target.id!=='sprayNow')return;ent(S.day).t=Date.now();save();spray();head()});
 $('spray').addEventListener('change',ev=>{if(ev.target.id!=='stime'||!ev.target.value)return;
   const e=ent(S.day),d=new Date(e.t),[h,m]=ev.target.value.split(':').map(Number);d.setHours(h,m,0,0);e.t=d.getTime();save();checks()});
@@ -308,16 +329,19 @@ cards.forEach(c=>c.addEventListener('click',ev=>{const b=ev.target.closest('[dat
   if(b.dataset.v){const v=+b.dataset.v;e.s[k]=e.s[k]===v?null:v}else{const v=+b.dataset.g;e.g[k]=e.g[k]===v?null:v}
   save();scores();head()}));
 $('words').addEventListener('input',ev=>{ent(S.day).w=ev.target.value;save()});
-$('go').addEventListener('click',()=>{if(S.day<30)goDay(S.day+1);else{location.hash='#ranking';scrollTo(0,0)}});
+$('go').addEventListener('click',()=>{const n=act().find(x=>x>S.day);if(n)goDay(n);else{location.hash='#ranking';scrollTo(0,0)}});
+$('skipYes').addEventListener('click',()=>{S.skip[O[S.day-1]]=S.day;save();head();skipq();golabel()});
+$('skipNo').addEventListener('click',()=>{ent(S.day).keep=true;save();skipq()});
+$('rows').addEventListener('click',ev=>{const b=ev.target.closest('[data-b]');if(!b)return;delete S.skip[b.dataset.b];save();ranking();head();golabel()});
 const msg=t=>{$('msg').textContent=t};
 $('copy').addEventListener('click',()=>{const t=JSON.stringify(S);
   const fall=()=>{$('backup').value=t;$('backup').select();msg('Select all the text in the box and copy it.')};
   try{navigator.clipboard.writeText(t).then(()=>msg('Copied. Paste it into a note to keep it safe.'),fall)}catch(x){fall()}});
 $('restore').addEventListener('click',()=>{try{const p=JSON.parse($('backup').value);if(!p||typeof p.e!=='object')throw 0;
-  S=migrate({v:p.v,day:p.day||1,e:p.e,miss:p.miss||{}});save();renderDay();msg('Restored.')}catch(x){msg('That doesn\u2019t look like a backup. Paste the whole text.')}});
+  S=migrate({v:p.v,day:p.day||1,e:p.e,miss:p.miss||{},skip:p.skip||{}});save();renderDay();msg('Restored.')}catch(x){msg('That doesn\u2019t look like a backup. Paste the whole text.')}});
 $('reset').addEventListener('click',ev=>{const b=ev.currentTarget;
   if(!b.hasAttribute('data-armed')){b.setAttribute('data-armed','');b.textContent='Tap again to erase all';setTimeout(()=>{b.removeAttribute('data-armed');b.textContent='Start over'},4000);return}
-  S={v:2,day:1,e:{},miss:{}};try{localStorage.removeItem(IK)}catch(x){};save();b.removeAttribute('data-armed');b.textContent='Start over';renderDay();msg('Everything erased.')});
+  S={v:2,day:1,e:{},miss:{},skip:{}};try{localStorage.removeItem(IK)}catch(x){};save();b.removeAttribute('data-armed');b.textContent='Start over';renderDay();msg('Everything erased.')});
 addEventListener('hashchange',route);
 const IK='scent-intro-seen';
 function intro(force){
@@ -342,7 +366,8 @@ const hot=window.claude?.hot;
 function start(d){
   try{const r=localStorage.getItem(K);if(r){const p=JSON.parse(r);if(p&&typeof p.e==='object')S=p}}catch(x){}
   if(!Object.keys(S.e).length&&d&&typeof d.e==='object')S=d;
-  S=migrate(S);S.miss=S.miss||{};S.day=S.day||1;
+  S=migrate(S);S.miss=S.miss||{};S.skip=S.skip||{};S.day=S.day||1;
+  if(!active(S.day)){const A=act();S.day=A.find(x=>x>S.day)||A[A.length-1]||1}
   try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(x){}
   try{localStorage.setItem('st-check','1');ok=localStorage.getItem('st-check')==='1';localStorage.removeItem('st-check')}catch(x){ok=false}
   diag();
