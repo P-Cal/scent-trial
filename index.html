@@ -91,7 +91,7 @@ input,textarea{font:inherit;font-size:16px;border:1px solid var(--line);border-r
   <div class="card" data-k="1"><div class="lbl"><b>After about 2 hours</b><span id="h1"></span></div><p class="q">How strong is it?</p><div class="st"></div><p class="sd"></p><p class="q lk">How much do you like it?</p><div class="sc"></div><p class="gone" hidden>Gone counts as Not for me.</p></div>
   <div class="card" data-k="2"><div class="lbl"><b>After about 6 hours</b><span id="h2"></span></div><p class="q">How strong is it?</p><div class="st"></div><p class="sd"></p><p class="q lk">How much do you like it?</p><div class="sc"></div><p class="gone" hidden>Gone counts as Not for me.</p></div>
   <div class="wear"><div><b>Wear score</b><small id="wnote">Needs all three ratings</small></div><div class="n" id="wear">–</div></div>
-  <div class="card" id="skipq" hidden><div class="lbl"><b>Not for you?</b></div><p id="skipt"></p><div class="tools" id="skipb"><button id="skipYes">Skip it from now on</button><button id="skipNo">Give it another shot</button></div></div>
+  <div class="card" id="skipq" hidden role="status"><span class="tag">Only shows after a low day</span><div class="hd"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:var(--gold)"><path d="M12 3c3.5 4.2 6 7.4 6 10.6A6 6 0 0 1 6 13.6C6 10.4 8.5 7.2 12 3z"></path><path d="M9.6 14.4c.3 1.3 1.3 2.2 2.6 2.4"></path></svg><b>Not for you?</b></div><p id="skipt"></p><div class="tools" id="skipb"><button id="skipYes">Skip it</button><button id="skipNo">Try it again</button></div></div>
   <div class="card"><label class="lbl" for="words"><b>In a word or two</b><span>optional</span></label><input id="words" type="text" autocomplete="off" placeholder="smoky tea, too sweet…"></div>
   <button class="ghost" id="go">Go to day 2</button>
 </section>
@@ -107,7 +107,15 @@ input,textarea{font:inherit;font-size:16px;border:1px solid var(--line);border-r
 .row .av{font-family:'Cormorant Garamond',Georgia,serif;font-size:30px;font-weight:600;line-height:1}
 .row .bar,.row .meta,.row .back{grid-column:2/4}
 .back{justify-self:start;min-height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:14px}
-#skipq p{margin:0 0 12px}
+#skipq{border:1.5px solid var(--gold);background:light-dark(#FBF3E3,#2A2315);box-shadow:0 10px 24px -16px rgba(0,0,0,.45);padding:18px}
+#skipq:not([hidden]){animation:pop .45s ease both}
+@keyframes pop{from{opacity:0;transform:translateY(10px) scale(.98)}}
+#skipq .hd{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+#skipq .hd svg{flex:none}
+#skipq .hd b{font-family:'Cormorant Garamond',Georgia,serif;font-size:26px;font-weight:600;line-height:1.1}
+#skipq .tag{display:inline-block;font-size:13px;color:var(--gold);font-weight:600;margin-bottom:6px}
+#skipq p{margin:0 0 14px}
+#skipYes{background:var(--acc);color:var(--on);border-color:var(--acc)}
 .bar{height:6px;border-radius:3px;background:var(--line)}
 .bar i{display:block;height:100%;border-radius:3px;background:var(--acc)}
 .meta{color:var(--mut);font-size:14px}
@@ -276,12 +284,14 @@ function scores(){
   skipq();
 }
 function golabel(){const A=act(),n=A.find(x=>x>S.day);$('go').textContent=n?'Go to day '+(A.indexOf(n)+1):'See the ranking'}
+let justRated=false;
 function skipq(){
-  const d=S.day,e=peek(d),i=O[d-1],c=$('skipq'),n=N[i];
+  const d=S.day,e=peek(d),i=O[d-1],c=$('skipq'),n=N[i],was=c.hidden;
   if(S.skip[i]){if(S.skip[i]===d){c.hidden=false;$('skipb').hidden=true;$('skipt').textContent=n+' is out. The trial is now '+act().length+' days. You can bring it back from the Ranking tab.'}else c.hidden=true;return}
   let fut=0;for(let x=d+1;x<=30;x++)if(O[x-1]===i&&!has(x))fut++;
   if(!low(e)||e.keep||!fut){c.hidden=true;return}
   c.hidden=false;$('skipb').hidden=false;
+  if(was&&justRated)setTimeout(()=>c.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'center'}),120);
   $('skipt').textContent='All three ratings for '+n+' were Meh or lower today. Drop it from the rest of the trial, or give it another shot?';
 }
 function renderDay(){
@@ -327,7 +337,7 @@ $('spray').addEventListener('change',ev=>{if(ev.target.id!=='stime'||!ev.target.
 cards.forEach(c=>c.addEventListener('click',ev=>{const b=ev.target.closest('[data-v],[data-g]');if(!b)return;
   const e=ent(S.day),k=+c.dataset.k;e.g=e.g||[null,null,null];
   if(b.dataset.v){const v=+b.dataset.v;e.s[k]=e.s[k]===v?null:v}else{const v=+b.dataset.g;e.g[k]=e.g[k]===v?null:v}
-  save();scores();head()}));
+  save();justRated=true;scores();justRated=false;head()}));
 $('words').addEventListener('input',ev=>{ent(S.day).w=ev.target.value;save()});
 $('go').addEventListener('click',()=>{const n=act().find(x=>x>S.day);if(n)goDay(n);else{location.hash='#ranking';scrollTo(0,0)}});
 $('skipYes').addEventListener('click',()=>{S.skip[O[S.day-1]]=S.day;save();head();skipq();golabel()});
